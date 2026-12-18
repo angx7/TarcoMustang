@@ -1,0 +1,750 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <title>TacoMustang — Rumbo al 2015</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      body {
+        background: #0b0f19;
+        color: #f1f5f9;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .card {
+        background: #131b2e;
+        border: 1px solid #24304a;
+      }
+      .input {
+        background: #0b0f19;
+        border: 1px solid #2e3c5c;
+        color: #f1f5f9;
+      }
+      .input:focus {
+        outline: none;
+        border-color: #38bdf8;
+      }
+
+      /* Estado bloqueado: difumina y evita clics hasta validar API_TOKEN */
+      #appContent {
+        transition:
+          filter 0.35s ease,
+          opacity 0.35s ease;
+      }
+      #appContent.locked {
+        filter: blur(18px);
+        opacity: 0.45;
+        pointer-events: none;
+        user-select: none;
+      }
+    </style>
+  </head>
+  <body class="min-h-screen p-3 sm:p-6 md:p-8 font-sans">
+    <!-- Contenido principal (inicia bloqueado/blur por defecto) -->
+    <div
+      id="appContent"
+      class="locked max-w-4xl mx-auto space-y-4 sm:space-y-5 pb-8"
+    >
+      <!-- Header responsive -->
+      <header
+        class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+      >
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">
+            TacoMustang <span class="text-sky-400">2015</span>
+          </h1>
+          <p id="subtitulo" class="text-xs text-slate-400">Bloqueado</p>
+        </div>
+        <div class="flex items-center gap-2 w-full sm:w-auto">
+          <input
+            id="mesPicker"
+            type="month"
+            class="input flex-1 sm:flex-none rounded-lg px-3 py-2 sm:py-1.5 text-base sm:text-sm"
+          />
+          <button
+            onclick="bloquearApp()"
+            class="card px-3.5 py-2 sm:py-1.5 rounded-lg text-sm hover:bg-slate-800 active:bg-slate-700 text-rose-300 shrink-0 transition"
+          >
+            Bloquear
+          </button>
+        </div>
+      </header>
+
+      <!-- Cartera Digital: Saldo real disponible hoy -->
+      <div
+        class="card rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-emerald-500/30"
+      >
+        <div>
+          <p
+            class="text-xs text-slate-400 uppercase tracking-wider font-medium"
+          >
+            Disponible en cuenta (Cartera)
+          </p>
+          <p
+            id="saldoReal"
+            class="text-3xl sm:text-4xl font-extrabold text-emerald-400 mt-1"
+          >
+            $—
+          </p>
+          <p id="capitalBaseLabel" class="text-[11px] text-slate-400 mt-1">
+            Saldo inicial: $0.00
+          </p>
+        </div>
+        <button
+          onclick="editarCapitalInicial()"
+          class="self-start sm:self-center card px-3.5 py-2 rounded-lg text-xs font-medium text-sky-300 hover:bg-slate-800 active:bg-slate-700 transition"
+        >
+          Editar saldo inicial
+        </button>
+      </div>
+
+      <!-- Estado / FIX Banxico -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+        <div class="card rounded-xl p-3 sm:p-4">
+          <p class="text-[11px] text-slate-400 truncate">
+            FIX Banxico (SF43718)
+          </p>
+          <p
+            id="tcFix"
+            class="text-base sm:text-lg font-bold text-sky-400 mt-0.5"
+          >
+            $—
+          </p>
+          <p id="fechaFix" class="text-[10px] text-slate-500 truncate">—</p>
+        </div>
+        <div class="card rounded-xl p-3 sm:p-4">
+          <p class="text-[11px] text-slate-400 truncate">Horas del mes</p>
+          <p
+            id="horasMes"
+            class="text-base sm:text-lg font-bold text-white mt-0.5"
+          >
+            0 h
+          </p>
+          <p id="brutoMes" class="text-[10px] text-slate-400 truncate">
+            Bruto: $0.00
+          </p>
+        </div>
+        <div class="card rounded-xl p-3 sm:p-4">
+          <p class="text-[11px] text-slate-400 truncate">
+            Impuestos est. (SAT+SATEG)
+          </p>
+          <p
+            id="impuestosMes"
+            class="text-base sm:text-lg font-bold text-amber-400 mt-0.5"
+          >
+            $0.00
+          </p>
+          <p id="detalleImp" class="text-[10px] text-slate-400 truncate">
+            ISR $0 | IVA $0
+          </p>
+        </div>
+        <div class="card rounded-xl p-3 sm:p-4">
+          <p class="text-[11px] text-slate-400 truncate">Ganancia Neta Est.</p>
+          <p
+            id="netoMes"
+            class="text-base sm:text-lg font-bold text-emerald-400 mt-0.5"
+          >
+            $0.00
+          </p>
+          <p id="ahorroMes" class="text-[10px] text-slate-400 truncate">
+            Ahorro: $0.00
+          </p>
+          <p id="extraMes" class="text-[10px] text-violet-400 truncate">
+            Extra s/fact: $0.00
+          </p>
+        </div>
+      </div>
+
+      <!-- Barras de progreso -->
+      <div class="card rounded-xl p-3.5 sm:p-4 space-y-4">
+        <div>
+          <div class="flex flex-wrap justify-between gap-1 text-xs mb-1.5">
+            <span class="text-slate-300 font-medium"
+              >Meta Mustang 2015 ($140,000 MXN)</span
+            >
+            <span id="mustangPct" class="text-sky-400 font-semibold">0%</span>
+          </div>
+          <div class="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
+            <div
+              id="mustangBar"
+              class="bg-sky-500 h-2.5 rounded-full transition-all duration-500"
+              style="width: 0%"
+            ></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex flex-wrap justify-between gap-1 text-xs mb-1.5">
+            <span class="text-slate-300 font-medium"
+              >Gastos Personales vs. Tope ($2,000 MXN)</span
+            >
+            <span id="gastosLabel" class="text-emerald-400 font-semibold"
+              >$0 / $2,000</span
+            >
+          </div>
+          <div class="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
+            <div
+              id="gastosBar"
+              class="bg-emerald-500 h-2.5 rounded-full transition-all duration-500"
+              style="width: 0%"
+            ></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Formularios rápidos -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
+        <!-- Registrar horas -->
+        <form
+          onsubmit="registrarHoras(event)"
+          class="card rounded-xl p-3.5 sm:p-4 space-y-3"
+        >
+          <h2 class="text-sm font-semibold text-white">
+            Registrar Horas / Ingreso
+          </h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-2">
+            <input
+              id="hHoras"
+              type="number"
+              step="0.25"
+              min="0.25"
+              required
+              placeholder="Horas (ej. 2.5)"
+              class="input w-full rounded-lg px-3 py-2.5 sm:py-2 text-base sm:text-sm"
+            />
+            <input
+              id="hFecha"
+              type="date"
+              class="input w-full rounded-lg px-3 py-2.5 sm:py-2 text-base sm:text-sm"
+            />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-2">
+            <input
+              id="hCliente"
+              type="text"
+              value="Ingeniosoft"
+              placeholder="Cliente"
+              class="input w-full rounded-lg px-3 py-2.5 sm:py-2 text-base sm:text-sm"
+            />
+            <select
+              id="hIva"
+              class="input w-full rounded-lg px-3 py-2.5 sm:py-2 text-base sm:text-sm"
+            >
+              <option value="0.16">IVA 16% (Ingeniosoft PM)</option>
+              <option value="0">IVA 0% (Export.)</option>
+            </select>
+          </div>
+          <button
+            id="btnHoras"
+            type="submit"
+            class="w-full bg-sky-600 hover:bg-sky-500 active:bg-sky-700 text-white font-medium py-2.5 sm:py-2 rounded-lg text-sm transition"
+          >
+            Guardar horas
+          </button>
+        </form>
+
+        <!-- Registrar gasto -->
+        <form
+          onsubmit="registrarGasto(event)"
+          class="card rounded-xl p-3.5 sm:p-4 space-y-3"
+        >
+          <h2 class="text-sm font-semibold text-white">
+            Registrar Gasto / Factura Recibida
+          </h2>
+          <input
+            id="gConcepto"
+            type="text"
+            required
+            placeholder="Concepto (ej. Comida, Gasolina)"
+            class="input w-full rounded-lg px-3 py-2.5 sm:py-2 text-base sm:text-sm"
+          />
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-2">
+            <input
+              id="gTotal"
+              type="number"
+              step="0.01"
+              min="0.01"
+              required
+              placeholder="Total MXN"
+              class="input w-full rounded-lg px-3 py-2.5 sm:py-2 text-base sm:text-sm"
+            />
+            <select
+              id="gCategoria"
+              class="input w-full rounded-lg px-3 py-2.5 sm:py-2 text-base sm:text-sm"
+            >
+              <option value="Personal">Personal (tope $2k)</option>
+              <option value="Trabajo">Trabajo / Herramienta</option>
+              <option value="Impuestos">Impuestos</option>
+            </select>
+          </div>
+          <div
+            class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-slate-300"
+          >
+            <label class="flex items-center gap-2 cursor-pointer py-1">
+              <input
+                id="gCfdi"
+                type="checkbox"
+                class="h-4 w-4 accent-sky-500"
+              />
+              ¿Tiene CFDI (acredita IVA)?
+            </label>
+            <input
+              id="gFecha"
+              type="date"
+              class="input w-full sm:w-auto rounded-lg px-3 sm:px-2 py-2 sm:py-1 text-base sm:text-xs"
+            />
+          </div>
+          <button
+            id="btnGasto"
+            type="submit"
+            class="w-full bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-medium py-2.5 sm:py-2 rounded-lg text-sm transition"
+          >
+            Guardar gasto
+          </button>
+        </form>
+
+        <!-- Registrar ingreso sin factura (Aguinaldo / Finiquito / Extra) -->
+        <form
+          onsubmit="registrarIngresoExtra(event)"
+          class="card rounded-xl p-3.5 sm:p-4 space-y-3 md:col-span-2"
+        >
+          <div
+            class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1"
+          >
+            <h2 class="text-sm font-semibold text-white">
+              Registrar Ingreso sin Factura
+            </h2>
+            <span class="text-[10px] text-slate-400"
+              >No afecta IVA / ISR facturado</span
+            >
+          </div>
+          <div
+            class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-2"
+          >
+            <input
+              id="oConcepto"
+              type="text"
+              required
+              placeholder="Concepto (ej. Aguinaldo, Finiquito)"
+              class="input w-full rounded-lg px-3 py-2.5 sm:py-2 text-base sm:text-sm sm:col-span-2 md:col-span-1"
+            />
+            <input
+              id="oMonto"
+              type="number"
+              step="0.01"
+              min="0.01"
+              required
+              placeholder="Monto neto MXN"
+              class="input w-full rounded-lg px-3 py-2.5 sm:py-2 text-base sm:text-sm"
+            />
+            <select
+              id="oCategoria"
+              class="input w-full rounded-lg px-3 py-2.5 sm:py-2 text-base sm:text-sm"
+            >
+              <option value="Aguinaldo / Finiquito">
+                Aguinaldo / Finiquito
+              </option>
+              <option value="Sueldo / Bono">Sueldo / Bono</option>
+              <option value="Venta / Extra">Venta / Extra</option>
+            </select>
+          </div>
+          <div
+            class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5"
+          >
+            <input
+              id="oFecha"
+              type="date"
+              class="input w-full sm:w-auto rounded-lg px-3 py-2 sm:py-1.5 text-base sm:text-xs"
+            />
+            <button
+              id="btnOtro"
+              type="submit"
+              class="w-full sm:w-auto bg-violet-600 hover:bg-violet-500 active:bg-violet-700 text-white font-medium px-5 py-2.5 sm:py-2 rounded-lg text-sm transition"
+            >
+              Guardar ingreso extra
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <p id="toast" class="text-center text-xs text-slate-400 min-h-[1rem]"></p>
+    </div>
+
+    <!-- Overlay de bloqueo / Login (solo Token con botón de ojo) -->
+    <div
+      id="configModal"
+      class="fixed inset-0 bg-[#0b0f19]/65 backdrop-blur-md flex items-center justify-center p-4 z-50"
+    >
+      <div
+        class="card rounded-2xl p-5 sm:p-6 w-full max-w-sm space-y-4 shadow-2xl"
+      >
+        <div>
+          <h3 class="text-lg font-bold text-white">Desbloquear TacoMustang</h3>
+          <p class="text-xs text-slate-400 mt-1">
+            Ingresa tu <code>API_TOKEN</code> para ver tus datos.
+          </p>
+        </div>
+        <div class="space-y-2">
+          <label class="text-xs text-slate-300">Contraseña (API_TOKEN)</label>
+          <div class="relative">
+            <input
+              id="cfgToken"
+              type="password"
+              placeholder="Tu clave secreta"
+              class="input w-full rounded-lg pl-3 pr-11 py-2.5 sm:py-2 text-base sm:text-sm"
+              onkeydown="if (event.key === 'Enter') guardarConfig();"
+            />
+            <button
+              type="button"
+              onclick="toggleTokenVis()"
+              aria-label="Mostrar u ocultar token"
+              class="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-white"
+            >
+              <svg
+                id="eyeOpen"
+                xmlns="http://www.w3.org/2000/svg"
+                class="h-5 w-5 sm:h-4 sm:w-4"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                />
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                />
+              </svg>
+              <svg
+                id="eyeClosed"
+                xmlns="http://www.w3.org/2000/svg"
+                class="h-5 w-5 sm:h-4 sm:w-4 hidden"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18"
+                />
+              </svg>
+            </button>
+          </div>
+          <p id="authError" class="hidden text-xs text-rose-400"></p>
+        </div>
+        <button
+          id="btnEntrar"
+          onclick="guardarConfig()"
+          class="w-full bg-sky-600 hover:bg-sky-500 active:bg-sky-700 px-4 py-2.5 sm:py-2 rounded-lg text-sm font-medium text-white transition"
+        >
+          Entrar
+        </button>
+      </div>
+    </div>
+
+    <script>
+      const API_URL =
+        "https://script.google.com/macros/s/AKfycbx3tZdmfG2jX5dJ8i6jXu7evu-Pbx3wCQWPWtE-U3vtXIxYyR4vRbFfdhUFbeGhfDQ/exec";
+
+      const fmt = (n) =>
+        new Intl.NumberFormat("es-MX", {
+          style: "currency",
+          currency: "MXN",
+        }).format(Number(n) || 0);
+      const hoy = new Date().toISOString().slice(0, 10);
+      document.getElementById("mesPicker").value = hoy.slice(0, 7);
+      document.getElementById("hFecha").value = hoy;
+      document.getElementById("gFecha").value = hoy;
+      document.getElementById("oFecha").value = hoy;
+
+      const appContent = document.getElementById("appContent");
+      const configModal = document.getElementById("configModal");
+      const authError = document.getElementById("authError");
+
+      const getToken = () => sessionStorage.getItem("tm_api_token") || "";
+      let capitalActual = 0;
+
+      function toast(msg, isErr = false) {
+        const el = document.getElementById("toast");
+        el.textContent = msg;
+        el.className = `text-center text-xs min-h-[1rem] ${isErr ? "text-rose-400" : "text-emerald-400"}`;
+        setTimeout(() => {
+          if (el.textContent === msg) el.textContent = "";
+        }, 4000);
+      }
+
+      function toggleTokenVis() {
+        const input = document.getElementById("cfgToken");
+        const eyeOpen = document.getElementById("eyeOpen");
+        const eyeClosed = document.getElementById("eyeClosed");
+        const esPassword = input.type === "password";
+        input.type = esPassword ? "text" : "password";
+        eyeOpen.classList.toggle("hidden", esPassword);
+        eyeClosed.classList.toggle("hidden", !esPassword);
+        input.focus();
+      }
+
+      function aplicarBloqueo(msgError = "") {
+        appContent.classList.add("locked");
+        configModal.classList.remove("hidden");
+        document.getElementById("subtitulo").textContent = "Bloqueado";
+        if (msgError) {
+          authError.textContent = msgError;
+          authError.classList.remove("hidden");
+        } else {
+          authError.classList.add("hidden");
+        }
+        setTimeout(() => document.getElementById("cfgToken").focus(), 50);
+      }
+
+      function quitarBloqueo() {
+        appContent.classList.remove("locked");
+        configModal.classList.add("hidden");
+        authError.classList.add("hidden");
+      }
+
+      function bloquearApp() {
+        sessionStorage.removeItem("tm_api_token");
+        const input = document.getElementById("cfgToken");
+        input.value = "";
+        input.type = "password";
+        document.getElementById("eyeOpen").classList.remove("hidden");
+        document.getElementById("eyeClosed").classList.add("hidden");
+        document.getElementById("saldoReal").textContent = "$—";
+        document.getElementById("capitalBaseLabel").textContent =
+          "Saldo inicial: $0.00";
+        document.getElementById("tcFix").textContent = "$—";
+        document.getElementById("horasMes").textContent = "0 h";
+        document.getElementById("brutoMes").textContent = "Bruto: $0.00";
+        document.getElementById("impuestosMes").textContent = "$0.00";
+        document.getElementById("netoMes").textContent = "$0.00";
+        document.getElementById("extraMes").textContent = "Extra s/fact: $0.00";
+        aplicarBloqueo();
+      }
+
+      async function guardarConfig() {
+        const token = document.getElementById("cfgToken").value.trim();
+        if (!token) return aplicarBloqueo("Ingresa tu API_TOKEN.");
+        const btn = document.getElementById("btnEntrar");
+        btn.disabled = true;
+        btn.textContent = "Verificando...";
+        sessionStorage.setItem("tm_api_token", token);
+        await cargarDatos();
+        btn.disabled = false;
+        btn.textContent = "Entrar";
+      }
+
+      async function editarCapitalInicial() {
+        const val = prompt(
+          "¿Con cuánto dinero real empezaste en tu cuenta (MXN)?",
+          capitalActual,
+        );
+        if (val === null) return;
+        const monto = Number(val);
+        if (isNaN(monto) || monto < 0)
+          return toast("Ingresa un monto válido (0 o mayor)", true);
+
+        const token = getToken();
+        if (!token) return aplicarBloqueo();
+        try {
+          const res = await fetch(
+            `${API_URL}?token=${encodeURIComponent(token)}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "text/plain;charset=utf-8" },
+              body: JSON.stringify({ action: "set_capital_inicial", monto }),
+            },
+          );
+          const d = await res.json();
+          if (!d.ok) throw new Error(d.error || "No se pudo actualizar");
+          toast("Saldo inicial actualizado");
+          await cargarDatos();
+        } catch (err) {
+          toast(err.message, true);
+        }
+      }
+
+      async function cargarDatos() {
+        const token = getToken();
+        if (!token) return aplicarBloqueo();
+
+        const mes = document.getElementById("mesPicker").value;
+        document.getElementById("subtitulo").textContent =
+          `Sincronizando ${mes}...`;
+        try {
+          const res = await fetch(
+            `${API_URL}?token=${encodeURIComponent(token)}&mes=${encodeURIComponent(mes)}`,
+          );
+          const d = await res.json();
+          if (!d.ok) {
+            sessionStorage.removeItem("tm_api_token");
+            return aplicarBloqueo(d.error || "Token inválido");
+          }
+
+          quitarBloqueo();
+          capitalActual = Number(d.capitalInicial) || 0;
+          const saldoReal = Number(d.saldoCuentaReal) || 0;
+
+          document.getElementById("subtitulo").textContent =
+            `Conectado · ${d.mes}`;
+          document.getElementById("saldoReal").textContent = fmt(saldoReal);
+          document.getElementById("capitalBaseLabel").textContent =
+            `Saldo inicial (B2): ${fmt(capitalActual)}`;
+
+          document.getElementById("tcFix").textContent =
+            `$${Number(d.tcFix).toFixed(4)}`;
+          document.getElementById("fechaFix").textContent = `FIX ${d.fechaFix}`;
+          document.getElementById("horasMes").textContent = `${d.horasMes} h`;
+          document.getElementById("brutoMes").textContent =
+            `Bruto: ${fmt(d.subtotalMxnMes)}`;
+
+          const totalImp = d.isrEstimado + d.sategEstimado;
+          document.getElementById("impuestosMes").textContent = fmt(totalImp);
+          document.getElementById("detalleImp").textContent =
+            `ISR ${fmt(d.isrEstimado)} | IVA ${fmt(d.ivaPagar)}`;
+          document.getElementById("netoMes").textContent = fmt(
+            d.gananciaNetaMes,
+          );
+          document.getElementById("ahorroMes").textContent =
+            `Ahorro mes: ${fmt(d.ahorroNetoMes)}`;
+          document.getElementById("extraMes").textContent =
+            `Extra s/fact: ${fmt(d.otrosIngresosMes || 0)}`;
+
+          // Barra Mustang basada en tu saldo real acumulado en cuenta
+          const pctMustang = Math.max(
+            0,
+            Math.min(100, (saldoReal / d.metaMustangMxn) * 100),
+          );
+          document.getElementById("mustangPct").textContent =
+            `${pctMustang.toFixed(1)}% (${fmt(saldoReal)})`;
+          document.getElementById("mustangBar").style.width = `${pctMustang}%`;
+
+          const pctGastos = Math.max(
+            0,
+            Math.min(100, (d.gastosPersonalesMes / d.topeGastosMxn) * 100),
+          );
+          const gBar = document.getElementById("gastosBar");
+          const gLbl = document.getElementById("gastosLabel");
+          gLbl.textContent = `${fmt(d.gastosPersonalesMes)} / ${fmt(d.topeGastosMxn)}`;
+          gBar.style.width = `${pctGastos}%`;
+          if (pctGastos >= 100) {
+            gBar.className =
+              "bg-rose-500 h-2.5 rounded-full transition-all duration-500";
+            gLbl.className = "text-rose-400 font-semibold";
+          } else if (pctGastos >= 75) {
+            gBar.className =
+              "bg-amber-500 h-2.5 rounded-full transition-all duration-500";
+            gLbl.className = "text-amber-400 font-semibold";
+          } else {
+            gBar.className =
+              "bg-emerald-500 h-2.5 rounded-full transition-all duration-500";
+            gLbl.className = "text-emerald-400 font-semibold";
+          }
+        } catch (err) {
+          aplicarBloqueo("No se pudo conectar con la API.");
+        }
+      }
+
+      async function enviarPost(payload, btnId, labelOrig) {
+        const token = getToken();
+        if (!token) return aplicarBloqueo();
+        const btn = document.getElementById(btnId);
+        btn.disabled = true;
+        btn.textContent = "Guardando...";
+        try {
+          const res = await fetch(
+            `${API_URL}?token=${encodeURIComponent(token)}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "text/plain;charset=utf-8" },
+              body: JSON.stringify(payload),
+            },
+          );
+          const d = await res.json();
+          if (!d.ok) throw new Error(d.error || "No se pudo guardar");
+          toast("Guardado en TacoMustang DB");
+          await cargarDatos();
+          return true;
+        } catch (err) {
+          toast(err.message, true);
+          return false;
+        } finally {
+          btn.disabled = false;
+          btn.textContent = labelOrig;
+        }
+      }
+
+      async function registrarHoras(e) {
+        e.preventDefault();
+        const ok = await enviarPost(
+          {
+            action: "add_horas",
+            fecha: document.getElementById("hFecha").value,
+            horas: Number(document.getElementById("hHoras").value),
+            cliente: document.getElementById("hCliente").value.trim(),
+            tasaIva: Number(document.getElementById("hIva").value),
+          },
+          "btnHoras",
+          "Guardar horas",
+        );
+        if (ok) document.getElementById("hHoras").value = "";
+      }
+
+      async function registrarGasto(e) {
+        e.preventDefault();
+        const ok = await enviarPost(
+          {
+            action: "add_gasto",
+            fecha: document.getElementById("gFecha").value,
+            concepto: document.getElementById("gConcepto").value.trim(),
+            total: Number(document.getElementById("gTotal").value),
+            categoria: document.getElementById("gCategoria").value,
+            cfdi: document.getElementById("gCfdi").checked,
+          },
+          "btnGasto",
+          "Guardar gasto",
+        );
+        if (ok) {
+          document.getElementById("gConcepto").value = "";
+          document.getElementById("gTotal").value = "";
+          document.getElementById("gCfdi").checked = false;
+        }
+      }
+
+      async function registrarIngresoExtra(e) {
+        e.preventDefault();
+        const ok = await enviarPost(
+          {
+            action: "add_ingreso_extra",
+            fecha: document.getElementById("oFecha").value,
+            concepto: document.getElementById("oConcepto").value.trim(),
+            monto: Number(document.getElementById("oMonto").value),
+            categoria: document.getElementById("oCategoria").value,
+          },
+          "btnOtro",
+          "Guardar ingreso extra",
+        );
+        if (ok) {
+          document.getElementById("oConcepto").value = "";
+          document.getElementById("oMonto").value = "";
+        }
+      }
+
+      document
+        .getElementById("mesPicker")
+        .addEventListener("change", cargarDatos);
+      aplicarBloqueo();
+      if (getToken()) cargarDatos();
+    </script>
+  </body>
+</html>
