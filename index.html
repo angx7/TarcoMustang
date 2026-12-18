@@ -28,6 +28,26 @@
         border-color: #38bdf8;
       }
 
+      /* Fix desfase de input[type="date"] y month en iOS / Safari */
+      input[type="date"],
+      input[type="month"] {
+        -webkit-appearance: none;
+        appearance: none;
+        display: block;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        min-height: 2.65rem;
+        box-sizing: border-box;
+        text-align: left;
+      }
+
+      input[type="date"]::-webkit-date-and-time-value,
+      input[type="month"]::-webkit-date-and-time-value {
+        text-align: left;
+        margin: 0;
+      }
+
       /* Estado bloqueado: difumina y evita clics hasta validar API_TOKEN */
       #appContent {
         transition:
