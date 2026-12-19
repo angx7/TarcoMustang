@@ -391,8 +391,12 @@
           <select id="gastoCuenta"><option>Efectivo / Cartera</option><option>Banco Principal</option></select>
           <select id="gastoTarjeta" style="display:none"><option>Klar</option><option>Mercado Pago</option></select>
           <input id="gastoDeudaReal" class="sensitive" type="number" min="0" step="0.01" placeholder="Deuda real después del pago (opcional)" style="display:none" />
+          <input id="gastoIvaCompra" class="sensitive" type="number" min="0" step="0.01" placeholder="IVA del CFDI (MXN, opcional)" />
+          <input id="gastoCfdiUuid" type="text" placeholder="UUID del CFDI si registras IVA" />
           <button class="primary" onclick="addGasto()">Registrar gasto</button>
         </div>
+        <p style="opacity:.75">Monto: total pagado, IVA incluido. Copia el IVA y el UUID del CFDI; no se descuenta otra vez de tu saldo.</p>
+        <p style="opacity:.75">IVA de compras facturadas este mes, por revisar: <span class="sensitive" id="ivaComprasMes">$0.00</span></p>
         <p style="opacity:.75">Gastos del mes sujetos al tope: <span class="sensitive" id="gastosMes">$0.00</span> / <span class="sensitive">$2,000.00</span></p>
         <p style="opacity:.65;font-size:.85em">Suscripciones y pagos de tarjeta de crédito no cuentan para este tope.</p>
         <progress id="gastosProgreso" max="2000" value="0" style="width:100%;height:8px"></progress>
@@ -400,7 +404,7 @@
 
       <div class="section">
         <h2>Historial de gastos</h2>
-        <div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Concepto</th><th>Categoría</th><th>Medio</th><th>Cuenta / Tarjeta</th><th>Monto</th><th>Acción</th></tr></thead><tbody id="gastosBody"></tbody></table></div>
+        <div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Concepto</th><th>Categoría</th><th>Medio</th><th>Cuenta / Tarjeta</th><th>Monto</th><th>IVA CFDI</th><th>UUID CFDI</th><th>Acción</th></tr></thead><tbody id="gastosBody"></tbody></table></div>
       </div>
 
       <!-- Registrar nuevas horas Ingeniosoft -->
@@ -568,8 +572,9 @@
           document.getElementById("disponibleTrasTarjetas").textContent = fmt(data.resumen.disponibleTrasTarjetas);
           currentCuentas = (data.cuentas || []).filter((c) => ["Efectivo / Cartera", "Banco Principal"].includes(c.nombre));
           document.getElementById("gastosMes").textContent = fmt(data.gastosMes);
+          document.getElementById("ivaComprasMes").textContent = fmt(data.ivaComprasMes);
           document.getElementById("gastosProgreso").value = Math.min(Number(data.gastosMes) || 0, 2000);
-          document.getElementById("gastosBody").innerHTML = (data.gastos || []).map((g) => `<tr><td>${escapeHtml(g.fecha)}</td><td>${escapeHtml(g.concepto)}</td><td>${escapeHtml(g.categoria)}</td><td>${escapeHtml(g.medioPago)}</td><td>${escapeHtml(g.tarjeta || g.cuenta)}</td><td class="sensitive">${fmt(g.monto)}</td><td><button class="danger" data-gasto-id="${escapeHtml(g.id)}">Eliminar</button></td></tr>`).join("");
+          document.getElementById("gastosBody").innerHTML = (data.gastos || []).map((g) => `<tr><td>${escapeHtml(g.fecha)}</td><td>${escapeHtml(g.concepto)}</td><td>${escapeHtml(g.categoria)}</td><td>${escapeHtml(g.medioPago)}</td><td>${escapeHtml(g.tarjeta || g.cuenta)}</td><td class="sensitive">${fmt(g.monto)}</td><td class="sensitive">${g.ivaCompra ? fmt(g.ivaCompra) : "—"}</td><td>${escapeHtml(g.cfdiUuid || "—")}</td><td><button class="danger" data-gasto-id="${escapeHtml(g.id)}">Eliminar</button></td></tr>`).join("");
           document.getElementById("tcVal").textContent = data.tc.toFixed(4);
           document.getElementById("disponibleLibre").textContent = fmt(
             data.resumen.disponibleLibre,
@@ -664,6 +669,8 @@
         if (medio.value === "Efectivo") cuenta.value = "Efectivo / Cartera";
         document.getElementById("gastoTarjeta").style.display = (tdc || pago) ? "" : "none";
         document.getElementById("gastoDeudaReal").style.display = pago ? "" : "none";
+        document.getElementById("gastoIvaCompra").style.display = pago ? "none" : "";
+        document.getElementById("gastoCfdiUuid").style.display = pago ? "none" : "";
       }
       document.getElementById("gastoCategoria").addEventListener("change", updateGastoFields);
       updateGastoFields();
@@ -686,12 +693,16 @@
         const cuenta = medioPago === "Efectivo" ? "Efectivo / Cartera" : document.getElementById("gastoCuenta").value;
         const tarjeta = document.getElementById("gastoTarjeta").value;
         const deudaReal = document.getElementById("gastoDeudaReal").value;
+        const ivaCompra = document.getElementById("gastoIvaCompra").value;
+        const cfdiUuid = document.getElementById("gastoCfdiUuid").value.trim();
         if (!concepto || !Number.isFinite(monto) || monto <= 0) { alert("Ingresa concepto y monto válido."); return; }
-        const res = await callApi({ action: "addGasto", concepto, categoria, monto, cuenta, medioPago, tarjeta, deudaReal });
+        const res = await callApi({ action: "addGasto", concepto, categoria, monto, cuenta, medioPago, tarjeta, deudaReal, ivaCompra: categoria === "Pago de tarjeta de crédito" ? "" : ivaCompra, cfdiUuid: categoria === "Pago de tarjeta de crédito" ? "" : cfdiUuid });
         if (!res?.ok) { alert(res?.error || "No se pudo registrar el gasto."); return; }
         document.getElementById("gastoConcepto").value = "";
         document.getElementById("gastoMonto").value = "";
         document.getElementById("gastoDeudaReal").value = "";
+        document.getElementById("gastoIvaCompra").value = "";
+        document.getElementById("gastoCfdiUuid").value = "";
         loadData();
       }
 
