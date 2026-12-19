@@ -28,11 +28,93 @@
         padding: 16px;
         background: var(--bg);
         color: var(--text);
+        min-height: 100vh;
       }
+
+      /* App con efecto blur cuando está bloqueada por Login */
       .container {
         max-width: 1000px;
         margin: 0 auto;
+        transition: filter 0.3s ease;
       }
+      .container.locked {
+        filter: blur(12px);
+        pointer-events: none;
+        user-select: none;
+      }
+
+      /* Modal de Login superpuesto */
+      .login-overlay {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(15, 23, 42, 0.55);
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
+        z-index: 9999;
+        padding: 16px;
+      }
+      .login-overlay.hidden {
+        display: none;
+      }
+      .login-card {
+        width: 100%;
+        max-width: 380px;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 24px;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+        text-align: center;
+      }
+      .login-card h2 {
+        margin: 0 0 6px 0;
+        font-size: 1.35rem;
+      }
+      .login-card p {
+        margin: 0 0 18px 0;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+
+      /* Input con ojito minimalista adentro */
+      .token-group {
+        position: relative;
+        display: flex;
+        align-items: center;
+        margin-bottom: 14px;
+      }
+      .token-group input {
+        width: 100%;
+        padding-right: 42px;
+      }
+      .eye-btn {
+        position: absolute;
+        right: 8px;
+        background: transparent;
+        border: none;
+        color: var(--muted);
+        padding: 6px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        outline: none;
+        transition: color 0.15s ease;
+      }
+      .eye-btn:hover {
+        color: var(--text);
+      }
+
+      .login-error {
+        color: var(--red);
+        font-size: 0.85rem;
+        margin-bottom: 12px;
+        min-height: 18px;
+      }
+
       header {
         display: flex;
         flex-wrap: wrap;
@@ -55,12 +137,13 @@
         gap: 8px;
         align-items: center;
       }
+
       button,
       input {
         background: var(--card);
         color: var(--text);
         border: 1px solid var(--border);
-        padding: 8px 12px;
+        padding: 9px 12px;
         border-radius: 8px;
         font-size: 0.9rem;
       }
@@ -87,6 +170,7 @@
         border-color: var(--red);
         color: var(--red);
       }
+
       .grid {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -119,10 +203,13 @@
         font-weight: 700;
         margin-top: 6px;
       }
-      .blur .sensitive {
+
+      /* Ocultar solo los números */
+      .blur-numbers .sensitive {
         filter: blur(8px);
         user-select: none;
       }
+
       .section {
         background: var(--card);
         border: 1px solid var(--border);
@@ -143,6 +230,7 @@
         flex: 1;
         min-width: 150px;
       }
+
       table {
         width: 100%;
         border-collapse: collapse;
@@ -182,7 +270,55 @@
     </style>
   </head>
   <body>
-    <div class="container" id="app">
+    <!-- MODAL DE LOGIN -->
+    <div class="login-overlay" id="loginOverlay">
+      <div class="login-card">
+        <h2>🏎️ TacoMustang</h2>
+        <p>Ingresa tu API_TOKEN para desbloquear tu panel</p>
+        <div class="token-group">
+          <input
+            id="loginTokenInput"
+            type="password"
+            placeholder="API_TOKEN"
+            autocomplete="off"
+          />
+          <button
+            type="button"
+            class="eye-btn"
+            onclick="toggleLoginToken()"
+            id="toggleLoginBtn"
+            aria-label="Mostrar u ocultar token"
+          >
+            <svg
+              id="eyeIcon"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+              <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+          </button>
+        </div>
+        <div class="login-error" id="loginError"></div>
+        <button
+          class="primary"
+          style="width: 100%"
+          onclick="submitLogin()"
+          id="loginBtn"
+        >
+          Entrar
+        </button>
+      </div>
+    </div>
+
+    <!-- DASHBOARD PRINCIPAL (con blur mientras está bloqueado) -->
+    <div class="container locked" id="app">
       <header>
         <div>
           <h1>🏎️ TacoMustang</h1>
@@ -191,26 +327,15 @@
           </div>
         </div>
         <div class="controls">
-          <button onclick="toggleBlur()" id="blurBtn">👁️ Ocultar</button>
+          <button onclick="toggleBlurNumbers()" id="blurBtn">
+            👁️ Ocultar números
+          </button>
           <button onclick="loadData()">↻ Actualizar</button>
           <button class="warn" onclick="resetMesSat()">Cerrar mes SAT</button>
           <button class="danger" onclick="vaciarBd()">Vaciar BD</button>
+          <button onclick="logout()">🔒 Salir</button>
         </div>
       </header>
-
-      <!-- Configuración API -->
-      <div class="section">
-        <div class="form-row">
-          <input
-            id="apiUrl"
-            type="text"
-            placeholder="URL de tu Web App de Apps Script"
-          />
-          <input id="apiToken" type="password" placeholder="API_TOKEN" />
-          <button onclick="toggleToken()">Ver Token</button>
-          <button class="primary" onclick="saveConfig()">Guardar</button>
-        </div>
-      </div>
 
       <!-- Tarjetas de Resumen Separadas -->
       <div class="grid">
@@ -245,6 +370,37 @@
             Guardar saldos reales
           </button>
         </div>
+      </div>
+
+      <div class="section">
+        <h2>Tarjetas de crédito</h2>
+        <p style="opacity:.75">La deuda pendiente se muestra aparte de tus cuentas reales. Ajusta límite y deuda según tu estado de cuenta.</p>
+        <div class="form-row" id="tarjetasContainer"></div>
+        <button class="primary" onclick="saveTarjetas()">Guardar tarjetas</button>
+        <p>Deuda total: <span class="sensitive" id="deudaTarjetas">$0.00</span></p>
+        <p>Disponible libre tras cubrir tarjetas: <span class="sensitive" id="disponibleTrasTarjetas">$0.00</span></p>
+      </div>
+
+      <div class="section">
+        <h2>Registrar gasto</h2>
+        <div class="form-row">
+          <input id="gastoConcepto" type="text" placeholder="Concepto" />
+          <select id="gastoCategoria"><option>Comida</option><option>Transporte</option><option>Suscripciones</option><option>Trabajo/Equipo</option><option>Pago de tarjeta de crédito</option><option>Otro</option></select>
+          <input id="gastoMonto" class="sensitive" type="number" min="0.01" step="0.01" placeholder="Monto (MXN)" />
+          <select id="gastoMedioPago" onchange="updateGastoFields()"><option value="TDD">TDD / cuenta</option><option value="Efectivo">Efectivo</option><option value="TDC">TDC</option></select>
+          <select id="gastoCuenta"><option>Efectivo / Cartera</option><option>Banco Principal</option></select>
+          <select id="gastoTarjeta" style="display:none"><option>Klar</option><option>Mercado Pago</option></select>
+          <input id="gastoDeudaReal" class="sensitive" type="number" min="0" step="0.01" placeholder="Deuda real después del pago (opcional)" style="display:none" />
+          <button class="primary" onclick="addGasto()">Registrar gasto</button>
+        </div>
+        <p style="opacity:.75">Gastos del mes sujetos al tope: <span class="sensitive" id="gastosMes">$0.00</span> / <span class="sensitive">$2,000.00</span></p>
+        <p style="opacity:.65;font-size:.85em">Suscripciones y pagos de tarjeta de crédito no cuentan para este tope.</p>
+        <progress id="gastosProgreso" max="2000" value="0" style="width:100%;height:8px"></progress>
+      </div>
+
+      <div class="section">
+        <h2>Historial de gastos</h2>
+        <div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Concepto</th><th>Categoría</th><th>Medio</th><th>Cuenta / Tarjeta</th><th>Monto</th><th>Acción</th></tr></thead><tbody id="gastosBody"></tbody></table></div>
       </div>
 
       <!-- Registrar nuevas horas Ingeniosoft -->
@@ -293,70 +449,71 @@
     </div>
 
     <script>
+      const DEFAULT_API_URL =
+        "https://script.google.com/macros/s/AKfycbx3tZdmfG2jX5dJ8i6jXu7evu-Pbx3wCQWPWtE-U3vtXIxYyR4vRbFfdhUFbeGhfDQ/exec";
       const fmt = (n) =>
         "$" +
         Number(n || 0).toLocaleString("es-MX", {
           minimumFractionDigits: 2,
           maximumFractionDigits: 2,
         });
+      const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[char]);
+
       let currentTc = 20;
       let currentCuentas = [];
+      let currentTarjetas = [];
+      let apiToken = localStorage.getItem("tm_api_token") || "";
 
-      // Cargar config guardada en localStorage
-      document.getElementById("apiUrl").value =
-        localStorage.getItem("tm_api_url") || "";
-      document.getElementById("apiToken").value =
-        localStorage.getItem("tm_api_token") || "";
+      function toggleLoginToken() {
+        const inp = document.getElementById("loginTokenInput");
+        const icon = document.getElementById("eyeIcon");
+        const isPwd = inp.type === "password";
+        inp.type = isPwd ? "text" : "password";
 
-      function saveConfig() {
-        localStorage.setItem(
-          "tm_api_url",
-          document.getElementById("apiUrl").value.trim(),
-        );
-        localStorage.setItem(
-          "tm_api_token",
-          document.getElementById("apiToken").value.trim(),
-        );
-        loadData();
+        icon.innerHTML = isPwd
+          ? `<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+           <line x1="1" y1="1" x2="23" y2="23"></line>`
+          : `<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+           <circle cx="12" cy="12" r="3"></circle>`;
       }
 
-      function toggleToken() {
-        const el = document.getElementById("apiToken");
-        el.type = el.type === "password" ? "text" : "password";
-      }
-
-      function toggleBlur() {
+      function toggleBlurNumbers() {
         const app = document.getElementById("app");
-        app.classList.toggle("blur");
+        app.classList.toggle("blur-numbers");
         document.getElementById("blurBtn").textContent = app.classList.contains(
-          "blur",
+          "blur-numbers",
         )
-          ? "👁️ Mostrar"
-          : "👁️ Ocultar";
+          ? "👁️ Mostrar números"
+          : "👁️ Ocultar números";
       }
 
-      function getApiUrl() {
-        return document.getElementById("apiUrl").value.trim();
+      function lockScreen(errorMsg = "") {
+        document.getElementById("app").classList.add("locked");
+        document.getElementById("loginOverlay").classList.remove("hidden");
+        document.getElementById("loginError").textContent = errorMsg;
       }
 
-      function getApiToken() {
-        return document.getElementById("apiToken").value.trim();
+      function unlockScreen() {
+        document.getElementById("app").classList.remove("locked");
+        document.getElementById("loginOverlay").classList.add("hidden");
+        document.getElementById("loginError").textContent = "";
+      }
+
+      function logout() {
+        localStorage.removeItem("tm_api_token");
+        apiToken = "";
+        document.getElementById("loginTokenInput").value = "";
+        lockScreen();
       }
 
       async function callApi(payload) {
-        const url = getApiUrl();
-        const apiToken = getApiToken();
-        if (!url) {
-          alert("Pega primero la URL de tu Web App de Apps Script.");
-          return null;
-        }
         if (payload.action === "getData") {
           const res = await fetch(
-            `${url}?action=getData&apiToken=${encodeURIComponent(apiToken)}`,
+            `${DEFAULT_API_URL}?action=getData&apiToken=${encodeURIComponent(apiToken)}`,
           );
           return await res.json();
         }
-        const res = await fetch(url, {
+        const res = await fetch(DEFAULT_API_URL, {
           method: "POST",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
           body: JSON.stringify({ ...payload, apiToken }),
@@ -364,75 +521,118 @@
         return await res.json();
       }
 
-      async function loadData() {
-        const data = await callApi({ action: "getData" });
-        if (!data) return;
-        if (!data.ok) {
-          alert("Error: " + (data.error || "No se pudo conectar"));
+      async function submitLogin() {
+        const inputVal = document
+          .getElementById("loginTokenInput")
+          .value.trim();
+        if (!inputVal) {
+          document.getElementById("loginError").textContent =
+            "Escribe tu API_TOKEN.";
           return;
         }
+        const btn = document.getElementById("loginBtn");
+        btn.disabled = true;
+        btn.textContent = "Verificando...";
 
-        currentTc = data.tc;
-        currentCuentas = data.cuentas || [];
-        document.getElementById("tcVal").textContent = data.tc.toFixed(4);
-        document.getElementById("disponibleLibre").textContent = fmt(
-          data.resumen.disponibleLibre,
-        );
-        document.getElementById("reservaSat").textContent = fmt(
-          data.resumen.reservaSat,
-        );
-        document.getElementById("pendienteCobrar").textContent = fmt(
-          data.resumen.pendienteCobrar,
-        );
-        document.getElementById("proyeccionTotal").textContent = fmt(
-          data.resumen.proyeccionTotal,
-        );
+        apiToken = inputVal;
+        const ok = await loadData(true);
 
-        // Render cuentas
-        const cc = document.getElementById("cuentasContainer");
-        cc.innerHTML = currentCuentas
-          .map(
-            (c, i) => `
-        <div style="flex:1; min-width:160px;">
-          <div class="label" style="margin-bottom:4px;">${c.nombre}</div>
-          <input type="number" step="0.01" data-idx="${i}" value="${c.saldo}" style="width:100%;" />
-        </div>
-      `,
-          )
-          .join("");
+        btn.disabled = false;
+        btn.textContent = "Entrar";
 
-        // Render facturas
-        const tbody = document.getElementById("facturasBody");
-        tbody.innerHTML = (data.facturas || [])
-          .map((f) => {
-            const badgeCls =
-              f.estado === "Pendiente"
-                ? "pendiente"
-                : f.estado === "Pagado"
-                  ? "pagado"
-                  : "liquidado";
-            const montoMostrar =
-              f.estado === "Pendiente"
-                ? fmt(f.totalEstimado)
-                : fmt(f.montoDepositado);
-            const btn =
-              f.estado === "Pendiente"
-                ? `<button class="success" onclick="marcarPagado(${f.row}, ${f.totalEstimado})">Marcar Pagado</button>`
-                : "—";
-            return `
-          <tr>
-            <td>${f.fecha}</td>
-            <td>${f.concepto}</td>
-            <td>${f.horas}</td>
-            <td class="sensitive">${fmt(f.subtotal)}</td>
-            <td class="sensitive">${montoMostrar}</td>
-            <td class="sensitive">${f.reservaSat ? fmt(f.reservaSat) : "—"}</td>
-            <td><span class="badge ${badgeCls}">${f.estado}</span></td>
-            <td>${btn}</td>
-          </tr>
-        `;
-          })
-          .join("");
+        if (ok) {
+          localStorage.setItem("tm_api_token", apiToken);
+          unlockScreen();
+        }
+      }
+
+      document
+        .getElementById("loginTokenInput")
+        .addEventListener("keydown", (e) => {
+          if (e.key === "Enter") submitLogin();
+        });
+
+      async function loadData(fromLogin = false) {
+        try {
+          const data = await callApi({ action: "getData" });
+          if (!data || !data.ok) {
+            lockScreen(data?.error || "API_TOKEN inválido.");
+            if (fromLogin) localStorage.removeItem("tm_api_token");
+            return false;
+          }
+
+          currentTc = data.tc;
+          currentTarjetas = data.tarjetas || [];
+          document.getElementById("tarjetasContainer").innerHTML = currentTarjetas.map((t, i) => `<div style="flex:1;min-width:180px"><div class="label">${escapeHtml(t.nombre)}</div><label>Límite<input class="sensitive" type="number" min="0" step="0.01" data-card-idx="${i}" data-field="limite" value="${t.limite}" style="width:100%"></label><label>Deuda actual<input class="sensitive" type="number" min="0" step="0.01" data-card-idx="${i}" data-field="deuda" value="${t.deuda}" style="width:100%"></label><div>Crédito disponible: <span class="sensitive">${fmt(t.disponible)}</span></div></div>`).join("");
+          document.getElementById("deudaTarjetas").textContent = fmt(data.resumen.deudaTarjetas);
+          document.getElementById("disponibleTrasTarjetas").textContent = fmt(data.resumen.disponibleTrasTarjetas);
+          currentCuentas = (data.cuentas || []).filter((c) => ["Efectivo / Cartera", "Banco Principal"].includes(c.nombre));
+          document.getElementById("gastosMes").textContent = fmt(data.gastosMes);
+          document.getElementById("gastosProgreso").value = Math.min(Number(data.gastosMes) || 0, 2000);
+          document.getElementById("gastosBody").innerHTML = (data.gastos || []).map((g) => `<tr><td>${escapeHtml(g.fecha)}</td><td>${escapeHtml(g.concepto)}</td><td>${escapeHtml(g.categoria)}</td><td>${escapeHtml(g.medioPago)}</td><td>${escapeHtml(g.tarjeta || g.cuenta)}</td><td class="sensitive">${fmt(g.monto)}</td><td><button class="danger" data-gasto-id="${escapeHtml(g.id)}">Eliminar</button></td></tr>`).join("");
+          document.getElementById("tcVal").textContent = data.tc.toFixed(4);
+          document.getElementById("disponibleLibre").textContent = fmt(
+            data.resumen.disponibleLibre,
+          );
+          document.getElementById("reservaSat").textContent = fmt(
+            data.resumen.reservaSat,
+          );
+          document.getElementById("pendienteCobrar").textContent = fmt(
+            data.resumen.pendienteCobrar,
+          );
+          document.getElementById("proyeccionTotal").textContent = fmt(
+            data.resumen.proyeccionTotal,
+          );
+
+          const cc = document.getElementById("cuentasContainer");
+          cc.innerHTML = currentCuentas
+            .map(
+              (c, i) => `
+          <div style="flex:1; min-width:160px;">
+            <div class="label" style="margin-bottom:4px;">${escapeHtml(c.nombre)}</div>
+            <input class="sensitive" type="number" step="0.01" data-idx="${i}" value="${c.saldo}" style="width:100%;" />
+          </div>
+        `,
+            )
+            .join("");
+
+          const tbody = document.getElementById("facturasBody");
+          tbody.innerHTML = (data.facturas || [])
+            .map((f) => {
+              const badgeCls =
+                f.estado === "Pendiente"
+                  ? "pendiente"
+                  : f.estado === "Pagado"
+                    ? "pagado"
+                    : "liquidado";
+              const montoMostrar =
+                f.estado === "Pendiente"
+                  ? fmt(f.totalEstimado)
+                  : fmt(f.montoDepositado);
+              const btn =
+                f.estado === "Pendiente"
+                  ? `<button class="success" onclick="marcarPagado(${f.row}, ${f.totalEstimado})">Marcar Pagado</button>`
+                  : "—";
+              return `
+            <tr>
+              <td>${f.fecha}</td>
+              <td>${f.concepto}</td>
+              <td>${f.horas}</td>
+              <td class="sensitive">${fmt(f.subtotal)}</td>
+              <td class="sensitive">${montoMostrar}</td>
+              <td class="sensitive">${f.reservaSat ? fmt(f.reservaSat) : "—"}</td>
+              <td><span class="badge ${badgeCls}">${f.estado}</span></td>
+              <td>${btn}</td>
+            </tr>
+          `;
+            })
+            .join("");
+
+          return true;
+        } catch (err) {
+          lockScreen("No se pudo conectar con Apps Script.");
+          return false;
+        }
       }
 
       async function saveCuentas() {
@@ -446,6 +646,60 @@
           cuentas: currentCuentas,
         });
         if (res && res.ok) loadData();
+      }
+
+      document.getElementById("gastosBody").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-gasto-id]");
+        if (button) deleteGasto(button.dataset.gastoId);
+      });
+
+      function updateGastoFields() {
+        const pago = document.getElementById("gastoCategoria").value === "Pago de tarjeta de crédito";
+        const medio = document.getElementById("gastoMedioPago");
+        if (pago && medio.value === "TDC") medio.value = "TDD";
+        medio.querySelector('option[value="TDC"]').disabled = pago;
+        const tdc = medio.value === "TDC";
+        const cuenta = document.getElementById("gastoCuenta");
+        cuenta.style.display = tdc ? "none" : "";
+        if (medio.value === "Efectivo") cuenta.value = "Efectivo / Cartera";
+        document.getElementById("gastoTarjeta").style.display = (tdc || pago) ? "" : "none";
+        document.getElementById("gastoDeudaReal").style.display = pago ? "" : "none";
+      }
+      document.getElementById("gastoCategoria").addEventListener("change", updateGastoFields);
+      updateGastoFields();
+
+      async function saveTarjetas() {
+        const tarjetas = currentTarjetas.map((t) => ({...t}));
+        document.querySelectorAll("#tarjetasContainer [data-card-idx]").forEach((input) => {
+          tarjetas[Number(input.dataset.cardIdx)][input.dataset.field] = input.value;
+        });
+        const res = await callApi({ action: "updateTarjetas", tarjetas });
+        if (!res?.ok) { alert(res?.error || "No se pudieron guardar las tarjetas."); return; }
+        loadData();
+      }
+
+      async function addGasto() {
+        const concepto = document.getElementById("gastoConcepto").value.trim();
+        const categoria = document.getElementById("gastoCategoria").value;
+        const monto = Number(document.getElementById("gastoMonto").value);
+        const medioPago = document.getElementById("gastoMedioPago").value;
+        const cuenta = medioPago === "Efectivo" ? "Efectivo / Cartera" : document.getElementById("gastoCuenta").value;
+        const tarjeta = document.getElementById("gastoTarjeta").value;
+        const deudaReal = document.getElementById("gastoDeudaReal").value;
+        if (!concepto || !Number.isFinite(monto) || monto <= 0) { alert("Ingresa concepto y monto válido."); return; }
+        const res = await callApi({ action: "addGasto", concepto, categoria, monto, cuenta, medioPago, tarjeta, deudaReal });
+        if (!res?.ok) { alert(res?.error || "No se pudo registrar el gasto."); return; }
+        document.getElementById("gastoConcepto").value = "";
+        document.getElementById("gastoMonto").value = "";
+        document.getElementById("gastoDeudaReal").value = "";
+        loadData();
+      }
+
+      async function deleteGasto(id) {
+        if (!confirm("¿Eliminar este movimiento y revertir su efecto en la cuenta o tarjeta?")) return;
+        const res = await callApi({ action: "deleteGasto", id });
+        if (!res?.ok) { alert(res?.error || "No se pudo eliminar el gasto."); return; }
+        loadData();
       }
 
       async function addFactura() {
@@ -516,7 +770,15 @@
         }
       }
 
-      if (getApiUrl()) loadData();
+      // Al cargar la página: si ya había token guardado, valida y desbloquea; si no, muestra Login con blur
+      if (apiToken) {
+        document.getElementById("loginTokenInput").value = apiToken;
+        loadData().then((ok) => {
+          if (ok) unlockScreen();
+        });
+      } else {
+        lockScreen();
+      }
     </script>
   </body>
 </html>
