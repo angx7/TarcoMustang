@@ -405,7 +405,7 @@
         <h2>Registrar gasto</h2>
         <div class="form-row">
           <input id="gastoConcepto" type="text" placeholder="Concepto" />
-          <select id="gastoCategoria"><option>Comida</option><option>Transporte</option><option>Suscripciones</option><option>Trabajo/Equipo</option><option>Pago de tarjeta de crédito</option><option>Otro</option></select>
+          <select id="gastoCategoria"><option>Comida</option><option>Transporte</option><option>Suscripciones</option><option>Trabajo/Equipo</option><option>Materiales para trabajo</option><option>Pago de tarjeta de crédito</option><option>Otro</option></select>
           <input id="gastoMonto" class="sensitive" type="number" min="0.01" step="0.01" placeholder="Monto (MXN)" />
           <select id="gastoMedioPago" onchange="updateGastoFields()"><option value="TDD">TDD / cuenta</option><option value="Efectivo">Efectivo</option><option value="TDC">TDC</option></select>
           <select id="gastoCuenta"><option>Efectivo / Cartera</option><option>Banco Principal</option></select>
@@ -414,13 +414,13 @@
           <input id="gastoIvaCompra" class="sensitive" type="number" min="0" step="0.01" placeholder="IVA del CFDI (MXN, opcional)" />
           <input id="gastoCfdiUuid" type="text" placeholder="UUID del CFDI si registras IVA" />
           <input id="gastoFecha" type="date" title="Fecha de la compra" />
-          <label id="gastoSaldoIncluidoLabel" style="display:none"><input id="gastoSaldoIncluido" type="checkbox" /> Esta compra ya está incluida en la deuda de la TDC</label>
+          <label id="gastoSaldoIncluidoLabel"><input id="gastoSaldoIncluido" type="checkbox" /> Esta compra ya está incluida en el saldo de mi cuenta o en la deuda de mi TDC</label>
           <button class="primary" onclick="addGasto()">Registrar gasto</button>
         </div>
         <p style="opacity:.75">Monto: total pagado, IVA incluido. Copia el IVA y el UUID del CFDI; no se descuenta otra vez de tu saldo.</p>
         <p style="opacity:.75">IVA de compras facturadas este mes, por revisar: <span class="sensitive" id="ivaComprasMes">$0.00</span></p>
         <p style="opacity:.75">Gastos del mes sujetos al tope: <span class="sensitive" id="gastosMes">$0.00</span> / <span class="sensitive">$2,000.00</span></p>
-        <p style="opacity:.65;font-size:.85em">Suscripciones y pagos de tarjeta de crédito no cuentan para este tope.</p>
+        <p style="opacity:.65;font-size:.85em">Suscripciones, materiales para trabajo y pagos de tarjeta de crédito no cuentan para este tope.</p>
         <progress id="gastosProgreso" max="2000" value="0" style="width:100%;height:8px"></progress>
       </div>
 
@@ -728,8 +728,8 @@
         document.getElementById("gastoDeudaReal").style.display = pago ? "" : "none";
         document.getElementById("gastoIvaCompra").style.display = pago ? "none" : "";
         document.getElementById("gastoCfdiUuid").style.display = pago ? "none" : "";
-        document.getElementById("gastoSaldoIncluidoLabel").style.display = tdc && !pago ? "" : "none";
-        if (!tdc) document.getElementById("gastoSaldoIncluido").checked = false;
+        document.getElementById("gastoSaldoIncluidoLabel").style.display = pago ? "none" : "";
+        if (pago) document.getElementById("gastoSaldoIncluido").checked = false;
       }
       document.getElementById("gastoCategoria").addEventListener("change", updateGastoFields);
       updateGastoFields();
@@ -755,7 +755,7 @@
         const ivaCompra = document.getElementById("gastoIvaCompra").value;
         const cfdiUuid = document.getElementById("gastoCfdiUuid").value.trim();
         const fecha = document.getElementById("gastoFecha").value;
-        const saldoIncluido = medioPago === "TDC" && document.getElementById("gastoSaldoIncluido").checked;
+        const saldoIncluido = categoria !== "Pago de tarjeta de crédito" && document.getElementById("gastoSaldoIncluido").checked;
         if (!concepto || !Number.isFinite(monto) || monto <= 0) { alert("Ingresa concepto y monto válido."); return; }
         const res = await callApi({ action: "addGasto", concepto, categoria, monto, cuenta, medioPago, tarjeta, deudaReal, fecha, saldoIncluido, ivaCompra: categoria === "Pago de tarjeta de crédito" ? "" : ivaCompra, cfdiUuid: categoria === "Pago de tarjeta de crédito" ? "" : cfdiUuid });
         if (!res?.ok) { alert(res?.error || "No se pudo registrar el gasto."); return; }
