@@ -393,6 +393,8 @@
           <input id="gastoDeudaReal" class="sensitive" type="number" min="0" step="0.01" placeholder="Deuda real después del pago (opcional)" style="display:none" />
           <input id="gastoIvaCompra" class="sensitive" type="number" min="0" step="0.01" placeholder="IVA del CFDI (MXN, opcional)" />
           <input id="gastoCfdiUuid" type="text" placeholder="UUID del CFDI si registras IVA" />
+          <input id="gastoFecha" type="date" title="Fecha de la compra" />
+          <label id="gastoSaldoIncluidoLabel" style="display:none"><input id="gastoSaldoIncluido" type="checkbox" /> Esta compra ya está incluida en la deuda de la TDC</label>
           <button class="primary" onclick="addGasto()">Registrar gasto</button>
         </div>
         <p style="opacity:.75">Monto: total pagado, IVA incluido. Copia el IVA y el UUID del CFDI; no se descuenta otra vez de tu saldo.</p>
@@ -432,10 +434,13 @@
       <!-- Tabla de Facturas -->
       <div class="section">
         <h2>Historial Ingeniosoft</h2>
+        <p style="opacity:.75">Selecciona los registros de horas que cubre una sola factura y registra el depósito una sola vez.</p>
+        <button class="success" onclick="marcarGrupoPagado()">Registrar pago de seleccionados</button>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
+                <th>Unir</th>
                 <th>Fecha</th>
                 <th>Concepto</th>
                 <th>Horas</th>
@@ -574,7 +579,7 @@
           document.getElementById("gastosMes").textContent = fmt(data.gastosMes);
           document.getElementById("ivaComprasMes").textContent = fmt(data.ivaComprasMes);
           document.getElementById("gastosProgreso").value = Math.min(Number(data.gastosMes) || 0, 2000);
-          document.getElementById("gastosBody").innerHTML = (data.gastos || []).map((g) => `<tr><td>${escapeHtml(g.fecha)}</td><td>${escapeHtml(g.concepto)}</td><td>${escapeHtml(g.categoria)}</td><td>${escapeHtml(g.medioPago)}</td><td>${escapeHtml(g.tarjeta || g.cuenta)}</td><td class="sensitive">${fmt(g.monto)}</td><td class="sensitive">${g.ivaCompra ? fmt(g.ivaCompra) : "—"}</td><td>${escapeHtml(g.cfdiUuid || "—")}</td><td><button class="danger" data-gasto-id="${escapeHtml(g.id)}">Eliminar</button></td></tr>`).join("");
+          document.getElementById("gastosBody").innerHTML = (data.gastos || []).map((g) => `<tr><td>${escapeHtml(g.fecha)}</td><td>${escapeHtml(g.concepto)}</td><td>${escapeHtml(g.categoria)}</td><td>${escapeHtml(g.medioPago)}${g.saldoIncluido ? " (saldo ya incluido)" : ""}</td><td>${escapeHtml(g.tarjeta || g.cuenta)}</td><td class="sensitive">${fmt(g.monto)}</td><td class="sensitive">${g.ivaCompra ? fmt(g.ivaCompra) : "—"}</td><td>${escapeHtml(g.cfdiUuid || "—")}</td><td><button class="danger" data-gasto-id="${escapeHtml(g.id)}">Eliminar</button></td></tr>`).join("");
           document.getElementById("tcVal").textContent = data.tc.toFixed(4);
           document.getElementById("disponibleLibre").textContent = fmt(
             data.resumen.disponibleLibre,
@@ -613,13 +618,14 @@
               const montoMostrar =
                 f.estado === "Pendiente"
                   ? fmt(f.totalEstimado)
-                  : fmt(f.montoDepositado);
+                  : f.grupoCobro && !f.montoDepositado ? "Incluido en cobro" : fmt(f.montoDepositado);
               const btn =
                 f.estado === "Pendiente"
                   ? `<button class="success" onclick="marcarPagado(${f.row}, ${f.totalEstimado})">Marcar Pagado</button>`
                   : "—";
               return `
             <tr>
+              <td>${f.estado === "Pendiente" ? `<input type="checkbox" class="factura-select" data-row="${f.row}" data-estimado="${f.totalEstimado}" />` : "—"}</td>
               <td>${f.fecha}</td>
               <td>${f.concepto}</td>
               <td>${f.horas}</td>
@@ -627,7 +633,7 @@
               <td class="sensitive">${montoMostrar}</td>
               <td class="sensitive">${f.reservaSat ? fmt(f.reservaSat) : "—"}</td>
               <td><span class="badge ${badgeCls}">${f.estado}</span></td>
-              <td>${btn}</td>
+              <td>${f.grupoCobro ? `Cobro ${escapeHtml(f.grupoCobro.slice(0, 10))}${f.folioCfdi ? `<br>CFDI: ${escapeHtml(f.folioCfdi)}` : ""}` : btn}</td>
             </tr>
           `;
             })
@@ -671,6 +677,8 @@
         document.getElementById("gastoDeudaReal").style.display = pago ? "" : "none";
         document.getElementById("gastoIvaCompra").style.display = pago ? "none" : "";
         document.getElementById("gastoCfdiUuid").style.display = pago ? "none" : "";
+        document.getElementById("gastoSaldoIncluidoLabel").style.display = tdc && !pago ? "" : "none";
+        if (!tdc) document.getElementById("gastoSaldoIncluido").checked = false;
       }
       document.getElementById("gastoCategoria").addEventListener("change", updateGastoFields);
       updateGastoFields();
@@ -695,14 +703,18 @@
         const deudaReal = document.getElementById("gastoDeudaReal").value;
         const ivaCompra = document.getElementById("gastoIvaCompra").value;
         const cfdiUuid = document.getElementById("gastoCfdiUuid").value.trim();
+        const fecha = document.getElementById("gastoFecha").value;
+        const saldoIncluido = medioPago === "TDC" && document.getElementById("gastoSaldoIncluido").checked;
         if (!concepto || !Number.isFinite(monto) || monto <= 0) { alert("Ingresa concepto y monto válido."); return; }
-        const res = await callApi({ action: "addGasto", concepto, categoria, monto, cuenta, medioPago, tarjeta, deudaReal, ivaCompra: categoria === "Pago de tarjeta de crédito" ? "" : ivaCompra, cfdiUuid: categoria === "Pago de tarjeta de crédito" ? "" : cfdiUuid });
+        const res = await callApi({ action: "addGasto", concepto, categoria, monto, cuenta, medioPago, tarjeta, deudaReal, fecha, saldoIncluido, ivaCompra: categoria === "Pago de tarjeta de crédito" ? "" : ivaCompra, cfdiUuid: categoria === "Pago de tarjeta de crédito" ? "" : cfdiUuid });
         if (!res?.ok) { alert(res?.error || "No se pudo registrar el gasto."); return; }
         document.getElementById("gastoConcepto").value = "";
         document.getElementById("gastoMonto").value = "";
         document.getElementById("gastoDeudaReal").value = "";
         document.getElementById("gastoIvaCompra").value = "";
         document.getElementById("gastoCfdiUuid").value = "";
+        document.getElementById("gastoFecha").value = "";
+        document.getElementById("gastoSaldoIncluido").checked = false;
         loadData();
       }
 
@@ -739,21 +751,34 @@
       }
 
       async function marcarPagado(row, estimado) {
+        await registrarPagoGrupo([row], estimado);
+      }
+
+      async function marcarGrupoPagado() {
+        const selected = [...document.querySelectorAll(".factura-select:checked")];
+        if (!selected.length) { alert("Selecciona al menos un registro pendiente."); return; }
+        const rows = selected.map(el => Number(el.dataset.row));
+        const estimado = selected.reduce((sum, el) => sum + Number(el.dataset.estimado), 0);
+        await registrarPagoGrupo(rows, estimado);
+      }
+
+      async function registrarPagoGrupo(rows, estimado) {
         const input = prompt(
-          "¿Cuánto te depositó exactamente Ingeniosoft (MXN)?",
+          `¿Cuánto te depositó exactamente Ingeniosoft por estos ${rows.length} registro(s) (MXN)?`,
           estimado.toFixed(2),
         );
         if (input === null) return;
         const montoDepositado = Number(input);
         if (isNaN(montoDepositado) || montoDepositado <= 0) return;
-
-        const res = await callApi({ action: "markPaid", row, montoDepositado });
+        const folioCfdi = prompt("Folio o UUID de la factura única (opcional):", "");
+        if (folioCfdi === null) return;
+        const res = await callApi({ action: "markPaidGroup", rows, montoDepositado, folioCfdi });
         if (res && res.ok) {
           alert(
             `Listo. Se apartó ${fmt(res.reservaSat)} para Reserva SAT. Recuerda actualizar tu saldo real en cuentas.`,
           );
           loadData();
-        }
+        } else alert(res?.error || "No se pudo registrar el cobro.");
       }
 
       async function resetMesSat() {
