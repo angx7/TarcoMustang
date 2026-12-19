@@ -382,6 +382,26 @@
       </div>
 
       <div class="section">
+        <h2>Registrar otros ingresos</h2>
+        <p style="opacity:.75">Para entradas de dinero fuera del historial Ingeniosoft. La categoría es informativa; la app no calcula impuestos sobre estos ingresos.</p>
+        <div class="form-row">
+          <input id="ingresoConcepto" type="text" placeholder="Concepto" />
+          <select id="ingresoCategoria"><option>Bono</option><option>Mantenimiento</option><option>Aguinaldo</option><option>Otro</option></select>
+          <input id="ingresoMonto" class="sensitive" type="number" min="0.01" step="0.01" placeholder="Monto recibido (MXN)" />
+          <select id="ingresoCuenta"><option>Efectivo / Cartera</option><option>Banco Principal</option></select>
+          <input id="ingresoFecha" type="date" title="Fecha en que recibiste el dinero" />
+          <label><input id="ingresoSaldoIncluido" type="checkbox" /> Ya incluí este ingreso en el saldo de la cuenta</label>
+          <button class="primary" onclick="addIngreso()">Registrar ingreso</button>
+        </div>
+        <p style="opacity:.75">Otros ingresos del mes: <span class="sensitive" id="ingresosMes">$0.00</span></p>
+      </div>
+
+      <div class="section">
+        <h2>Historial de otros ingresos</h2>
+        <div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Concepto</th><th>Categoría</th><th>Cuenta</th><th>Monto</th><th>Acción</th></tr></thead><tbody id="ingresosBody"></tbody></table></div>
+      </div>
+
+      <div class="section">
         <h2>Registrar gasto</h2>
         <div class="form-row">
           <input id="gastoConcepto" type="text" placeholder="Concepto" />
@@ -576,6 +596,8 @@
           document.getElementById("deudaTarjetas").textContent = fmt(data.resumen.deudaTarjetas);
           document.getElementById("disponibleTrasTarjetas").textContent = fmt(data.resumen.disponibleTrasTarjetas);
           currentCuentas = (data.cuentas || []).filter((c) => ["Efectivo / Cartera", "Banco Principal"].includes(c.nombre));
+          document.getElementById("ingresosMes").textContent = fmt(data.ingresosMes);
+          document.getElementById("ingresosBody").innerHTML = (data.ingresos || []).map((item) => `<tr><td>${escapeHtml(item.fecha)}</td><td>${escapeHtml(item.concepto)}</td><td>${escapeHtml(item.categoria)}</td><td>${escapeHtml(item.cuenta)}${item.saldoIncluido ? " (saldo ya incluido)" : ""}</td><td class="sensitive">${fmt(item.monto)}</td><td><button class="danger" data-ingreso-id="${escapeHtml(item.id)}">Eliminar</button></td></tr>`).join("");
           document.getElementById("gastosMes").textContent = fmt(data.gastosMes);
           document.getElementById("ivaComprasMes").textContent = fmt(data.ivaComprasMes);
           document.getElementById("gastosProgreso").value = Math.min(Number(data.gastosMes) || 0, 2000);
@@ -663,6 +685,35 @@
         const button = event.target.closest("[data-gasto-id]");
         if (button) deleteGasto(button.dataset.gastoId);
       });
+
+      document.getElementById("ingresosBody").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-ingreso-id]");
+        if (button) deleteIngreso(button.dataset.ingresoId);
+      });
+
+      async function addIngreso() {
+        const concepto = document.getElementById("ingresoConcepto").value.trim();
+        const categoria = document.getElementById("ingresoCategoria").value;
+        const monto = Number(document.getElementById("ingresoMonto").value);
+        const cuenta = document.getElementById("ingresoCuenta").value;
+        const fecha = document.getElementById("ingresoFecha").value;
+        const saldoIncluido = document.getElementById("ingresoSaldoIncluido").checked;
+        if (!concepto || !Number.isFinite(monto) || monto <= 0) { alert("Ingresa concepto y monto válido."); return; }
+        const res = await callApi({ action: "addIngreso", concepto, categoria, monto, cuenta, fecha, saldoIncluido });
+        if (!res?.ok) { alert(res?.error || "No se pudo registrar el ingreso."); return; }
+        document.getElementById("ingresoConcepto").value = "";
+        document.getElementById("ingresoMonto").value = "";
+        document.getElementById("ingresoFecha").value = "";
+        document.getElementById("ingresoSaldoIncluido").checked = false;
+        loadData();
+      }
+
+      async function deleteIngreso(id) {
+        if (!confirm("¿Eliminar este ingreso y revertir su efecto en la cuenta, si lo tuvo?")) return;
+        const res = await callApi({ action: "deleteIngreso", id });
+        if (!res?.ok) { alert(res?.error || "No se pudo eliminar el ingreso."); return; }
+        loadData();
+      }
 
       function updateGastoFields() {
         const pago = document.getElementById("gastoCategoria").value === "Pago de tarjeta de crédito";
